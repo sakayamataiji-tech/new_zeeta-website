@@ -36,6 +36,9 @@ cp .env.example .env
 | `GOOGLE_APPLICATION_CREDENTIALS` | サービスアカウントJSONのパス |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | JSON本体を直接指定（設定時はこちらが優先） |
 
+> Google認証は次の優先順で解決されます: ① `GOOGLE_SERVICE_ACCOUNT_JSON` → ② `GOOGLE_APPLICATION_CREDENTIALS`（ファイル） → ③ **ADC**（どちらも無い場合）。
+> ③により、Cloud Run ではランタイムのサービスアカウントが自動で使われ、鍵ファイルは不要です（ローカルでは `gcloud auth application-default login` で利用可）。
+
 ### 3. Googleスプレッドシートの準備（サービスアカウント）
 
 1. [Google Cloud Console](https://console.cloud.google.com/) でプロジェクトを作成
@@ -93,6 +96,12 @@ npm start
 ```
 
 ---
+
+## デプロイ（公開URLで使う）
+
+Google Cloud Run へのデプロイ手順は **[DEPLOY.md](./DEPLOY.md)** を参照してください。
+同梱の `Dockerfile` を使い、`gcloud run deploy --source .` でビルド〜公開まで行えます。
+機密情報は Secret Manager、スプレッドシート読み込みはランタイムSA（ADC）で扱います。
 
 ## アーキテクチャ
 

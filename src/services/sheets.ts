@@ -43,9 +43,10 @@ function buildAuth() {
     });
   }
 
-  throw new Error(
-    'Googleの認証情報が未設定です。GOOGLE_SERVICE_ACCOUNT_JSON または GOOGLE_APPLICATION_CREDENTIALS を設定してください。'
-  );
+  // (C) Application Default Credentials（ADC）
+  //   Cloud Run ではランタイムのサービスアカウントが自動で使われるため鍵ファイル不要。
+  //   ローカルでも `gcloud auth application-default login` 済みなら利用可能。
+  return new google.auth.GoogleAuth({ scopes });
 }
 
 function getAuth() {
