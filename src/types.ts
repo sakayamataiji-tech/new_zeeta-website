@@ -28,6 +28,8 @@ export interface SendRequest {
   dryRun?: boolean;
   /** 指定した場合、リストではなくこのアドレスへテスト送信（先頭行で差し込み） */
   testTo?: string;
+  /** true の場合、進捗をNDJSONでストリーミング返却する */
+  stream?: boolean;
 }
 
 export interface SendResultItem {

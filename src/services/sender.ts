@@ -10,12 +10,16 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** 1件処理するたびに呼ばれる進捗コールバック */
+export type ProgressCallback = (item: SendResultItem, done: number, total: number) => void;
+
 /**
  * 宛先リストを読み込み、テンプレートを差し込んで順次送信する。
  * - dryRun: 送信せず差し込み結果のみ返す
  * - testTo: 指定時はリスト送信せず、先頭行の差し込みで1通だけ送る
+ * - onProgress: 1件ごとに結果を通知（リアルタイム表示用）
  */
-export async function runSend(req: SendRequest): Promise<SendResponse> {
+export async function runSend(req: SendRequest, onProgress?: ProgressCallback): Promise<SendResponse> {
   const { headers, rows } = await loadRecipients(req.spreadsheet, req.range);
 
   if (!req.emailColumn || !headers.includes(req.emailColumn)) {
@@ -48,6 +52,12 @@ export async function runSend(req: SendRequest): Promise<SendResponse> {
   let skipped = 0;
   let errors = 0;
 
+  const total = rows.length;
+  const record = (item: SendResultItem) => {
+    results.push(item);
+    onProgress?.(item, results.length, total);
+  };
+
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     const email = (row[req.emailColumn] ?? '').trim();
@@ -57,7 +67,7 @@ export async function runSend(req: SendRequest): Promise<SendResponse> {
     // アドレス検証
     if (!EMAIL_RE.test(email)) {
       skipped++;
-      results.push({
+      record({
         index: i,
         email,
         status: 'skipped',
@@ -67,7 +77,7 @@ export async function runSend(req: SendRequest): Promise<SendResponse> {
     }
 
     if (req.dryRun) {
-      results.push({
+      record({
         index: i,
         email,
         status: 'dry-run',
@@ -79,10 +89,10 @@ export async function runSend(req: SendRequest): Promise<SendResponse> {
     try {
       const messageId = await sendMail({ to: email, subject, html, text: htmlToText(html) });
       sent++;
-      results.push({ index: i, email, status: 'sent', message: messageId });
+      record({ index: i, email, status: 'sent', message: messageId });
     } catch (err) {
       errors++;
-      results.push({
+      record({
         index: i,
         email,
         status: 'error',

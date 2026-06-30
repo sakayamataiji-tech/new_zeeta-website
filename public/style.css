@@ -243,3 +243,25 @@ th {
 .status-cell.error {
   color: var(--danger);
 }
+
+.progress-bar {
+  margin-top: 14px;
+  height: 14px;
+  background: #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #2563eb, #16a34a);
+  transition: width 0.2s ease;
+}
+
+.progress-label {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}

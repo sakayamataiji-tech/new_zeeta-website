@@ -137,7 +137,96 @@ async function doSend() {
     state.rows.length + ' 件の宛先に実際にメールを送信します。よろしいですか？'
   );
   if (!ok) return;
-  await runRequest({}, '送信中... 件数によっては時間がかかります。');
+  await runStreamingSend();
+}
+
+// 進捗をストリーミング受信しながら本送信する
+async function runStreamingSend() {
+  const buttons = ['dryRunBtn', 'testBtn', 'sendBtn'];
+  buttons.forEach((b) => ($(b).disabled = true));
+  setStatus($('sendStatus'), '送信中...', 'loading');
+  $('resultsWrap').classList.add('hidden');
+
+  // 進捗UIの初期化
+  const counts = { sent: 0, skipped: 0, error: 0 };
+  prepareLiveTable();
+  $('progressWrap').classList.remove('hidden');
+  updateProgress(0, state.rows.length, counts);
+
+  try {
+    const res = await fetch('/api/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildSendBody({ stream: true })),
+    });
+    if (!res.ok || !res.body) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || '送信を開始できませんでした (' + res.status + ')');
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    // NDJSON（1行1イベント）を逐次パース
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, nl).trim();
+        buffer = buffer.slice(nl + 1);
+        if (line) handleStreamEvent(JSON.parse(line), counts);
+      }
+    }
+    if (buffer.trim()) handleStreamEvent(JSON.parse(buffer.trim()), counts);
+  } catch (err) {
+    setStatus($('sendStatus'), err.message, 'error');
+  } finally {
+    buttons.forEach((b) => ($(b).disabled = false));
+  }
+}
+
+function handleStreamEvent(evt, counts) {
+  if (evt.type === 'progress') {
+    const r = evt.item;
+    if (counts[r.status] !== undefined) counts[r.status]++;
+    appendLiveRow(r);
+    updateProgress(evt.done, evt.total, counts);
+  } else if (evt.type === 'done') {
+    renderResults(evt.summary);
+    $('progressWrap').classList.add('hidden');
+    setStatus($('sendStatus'), '完了しました。', 'ok');
+  } else if (evt.type === 'error') {
+    setStatus($('sendStatus'), evt.message, 'error');
+    $('progressWrap').classList.add('hidden');
+  }
+}
+
+function updateProgress(done, total, counts) {
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  $('progressFill').style.width = pct + '%';
+  $('progressLabel').textContent =
+    done + ' / ' + total + '（送信 ' + counts.sent + '・スキップ ' + counts.skipped + '・エラー ' + counts.error + '）';
+}
+
+// ストリーミング中に1行ずつ追記する簡易テーブル
+function prepareLiveTable() {
+  const table = $('resultsTable');
+  table.innerHTML = '<tr><th>#</th><th>メール</th><th>状態</th><th>メッセージ</th></tr>';
+  $('resultsWrap').classList.remove('hidden');
+  $('summary').innerHTML = '';
+}
+
+function appendLiveRow(r) {
+  const tr = document.createElement('tr');
+  tr.innerHTML =
+    '<td>' + (r.index + 1) + '</td>' +
+    '<td>' + escapeHtml(r.email) + '</td>' +
+    '<td class="status-cell ' + r.status + '">' + r.status + '</td>' +
+    '<td>' + escapeHtml(r.message || '') + '</td>';
+  $('resultsTable').appendChild(tr);
 }
 
 async function runRequest(extra, loadingMsg) {

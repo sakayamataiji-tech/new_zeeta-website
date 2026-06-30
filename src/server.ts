@@ -70,6 +70,7 @@ export function createApp() {
   );
 
   // 送信（dryRun / testTo / 本送信）
+  // body.stream が true の場合、進捗を NDJSON（1行1イベント）でストリーミングする。
   app.post(
     '/api/send',
     wrap(async (req, res) => {
@@ -77,8 +78,30 @@ export function createApp() {
       if (!body.spreadsheet?.trim()) {
         throw new Error('スプレッドシートのURLまたはIDを指定してください。');
       }
-      const result = await runSend(body);
-      res.json(result);
+
+      if (!body.stream) {
+        const result = await runSend(body);
+        res.json(result);
+        return;
+      }
+
+      // --- ストリーミング送信 ---
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('X-Accel-Buffering', 'no'); // リバースプロキシのバッファリング無効化
+      const writeEvent = (obj: unknown) => res.write(JSON.stringify(obj) + '\n');
+
+      try {
+        const result = await runSend(body, (item, done, total) => {
+          writeEvent({ type: 'progress', item, done, total });
+        });
+        writeEvent({ type: 'done', summary: result });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        writeEvent({ type: 'error', message });
+      } finally {
+        res.end();
+      }
     })
   );
 
