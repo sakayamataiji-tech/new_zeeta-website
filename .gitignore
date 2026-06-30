@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+*.log
+.DS_Store
+# サービスアカウントの鍵などの機密ファイル
+credentials*.json
+service-account*.json

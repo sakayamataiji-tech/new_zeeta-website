@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zeeta メール一斉送信</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>📧 Zeeta メール一斉送信</h1>
+      <p class="sub">Googleスプレッドシートの宛先リストを読み込み、SMTPで一斉送信します。</p>
+    </header>
+
+    <main>
+      <!-- STEP 1: リスト読み込み -->
+      <section class="card">
+        <h2>1. 宛先リストの読み込み</h2>
+        <label>
+          スプレッドシート URL または ID
+          <input id="spreadsheet" type="text" placeholder="https://docs.google.com/spreadsheets/d/..." />
+        </label>
+        <label>
+          範囲（任意）
+          <input id="range" type="text" placeholder="例: シート1!A1:Z （空欄なら先頭シート全体）" />
+        </label>
+        <button id="loadBtn">リストを読み込む</button>
+        <p class="hint">
+          ※ スプレッドシートをサービスアカウントのメールアドレスに「閲覧者」で共有しておいてください。
+        </p>
+        <div id="loadStatus" class="status"></div>
+        <div id="previewWrap" class="hidden">
+          <p class="count"><span id="rowCount">0</span> 件の宛先を読み込みました。</p>
+          <div class="table-scroll"><table id="previewTable"></table></div>
+        </div>
+      </section>
+
+      <!-- STEP 2: 本文作成 -->
+      <section class="card hidden" id="composeSection">
+        <h2>2. メールの作成</h2>
+        <label>
+          メールアドレス列
+          <select id="emailColumn"></select>
+        </label>
+        <label>
+          件名（<code>{{列名}}</code> で差し込み可）
+          <input id="subject" type="text" placeholder="例: {{name}} 様へのご案内" />
+        </label>
+        <label>
+          本文（HTML可、<code>{{列名}}</code> で差し込み可）
+          <textarea id="bodyHtml" rows="10" placeholder="例: {{name}} 様&#10;&#10;いつもお世話になっております。"></textarea>
+        </label>
+        <p class="hint">利用可能な差し込み列: <span id="columnsHint"></span></p>
+      </section>
+
+      <!-- STEP 3: 送信 -->
+      <section class="card hidden" id="sendSection">
+        <h2>3. 確認して送信</h2>
+        <div class="actions">
+          <button id="dryRunBtn" class="secondary">プレビュー（送信しない）</button>
+          <span class="test-inline">
+            <input id="testTo" type="email" placeholder="テスト送信先アドレス" />
+            <button id="testBtn" class="secondary">テスト送信</button>
+          </span>
+          <button id="sendBtn" class="danger">全員に送信する</button>
+        </div>
+        <div id="sendStatus" class="status"></div>
+        <div id="resultsWrap" class="hidden">
+          <div id="summary" class="summary"></div>
+          <div class="table-scroll"><table id="resultsTable"></table></div>
+        </div>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
